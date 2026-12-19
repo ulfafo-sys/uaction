@@ -1,0 +1,96 @@
+#compdef uaction
+# Zsh completions for uaction.
+# Install: put this file in a folder on your $fpath, before `compinit` runs, e.g.
+#   fpath=(~/.zsh/completions $fpath)   # in ~/.zshrc, then copy _uaction there
+# If your launcher has another name, add it in ~/.zshrc after compinit:
+#   compdef _uaction uact
+
+# Where the cursor is: prints "options" before the first action (options and action names
+# are both valid), "action" right after a comma separator, and "args" inside an action's
+# arguments. A separator is a word that is "," or ends in "," (but not ",,").
+_uaction_position() {
+    local state=options skip_next=0 t
+    for t in "${(@Q)words[2,CURRENT-1]}"; do
+        if (( skip_next )); then
+            skip_next=0
+            continue
+        fi
+        if [[ $state == options ]]; then
+            case $t in
+                (-c|--config|-t|--timeout|-N|--new|-r|--remove) # options that take a value
+                    skip_next=1
+                    continue
+                    ;;
+                (-*) continue ;;
+            esac
+        fi
+        # t is an action name or an argument
+        if [[ $t == , || ( $t == *, && $t != *,, ) ]]; then
+            state=action
+        else
+            state=args
+        fi
+    done
+    print -r -- $state
+}
+
+# Action names with their descriptions, asking the runner and passing on any --config
+# given. It runs the command typed on the line, so it works whatever the launcher is called.
+_uaction_actions() {
+    local -a cfg lines described
+    local i line name desc
+    for (( i = 2; i < CURRENT; i++ )); do
+        case ${(Q)words[i]} in
+            (-c|--config) (( i + 1 < CURRENT )) && cfg=(--config ${(Q)words[i+1]}) ;;
+            (--config=*) cfg=(${(Q)words[i]}) ;;
+        esac
+    done
+    lines=(${(f)"$(${(Q)words[1]} $cfg --complete 2>/dev/null)"})
+    for line in $lines; do
+        name=${line%%$'\t'*}
+        desc=${line#*$'\t'}
+        [[ $desc == $line ]] && desc=
+        # _describe splits on the first unescaped colon.
+        described+=("${name//:/\\:}${desc:+:$desc}")
+    done
+    _describe -t actions 'action' described
+}
+
+_uaction() {
+    local position
+    position=$(_uaction_position)
+
+    case $position in
+        (options)
+            local -a opts=(
+                '(-l --list)'{-l,--list}'[list available actions]'
+                '(-v --verbose)'{-v,--verbose}'[show command and timing]'
+                '(-n --dry-run)'{-n,--dry-run}'[show what would run]'
+                '(-k --keep-going)'{-k,--keep-going}'[run the rest if one action fails]'
+                '(-i --init -N --new -r --remove)'{-i,--init}'[set up this folder for uaction]'
+                '(-i --init -N --new -r --remove)'{-N+,--new=}'[create a new action script]:name: '
+                '(-i --init -N --new -r --remove)'{-r+,--remove=}'[delete an action script]:action:_uaction_actions'
+                '--as-root[run as root with sudo (asks first)]'
+                '--yes[skip confirmation]'
+                '(-t --timeout)'{-t+,--timeout=}'[kill after N seconds]:seconds: '
+                '(-c --config)'{-c+,--config=}'[use this config file]:config file:_files'
+                '(- *)'{-h,--help}'[show help]'
+                '*:action:_uaction_actions'
+            )
+            _arguments -S -s $opts
+            ;;
+        (action)
+            _uaction_actions
+            ;;
+        (args)
+            # Inside an action's arguments: complete file names.
+            _files
+            ;;
+    esac
+}
+
+if [[ $zsh_eval_context[-1] == loadautofunc ]]; then
+    _uaction "$@"
+else
+    compdef _uaction uaction
+fi

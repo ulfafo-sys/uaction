@@ -1,0 +1,14 @@
+# Python bytecode, in any folder (not only src/)
+__pycache__/
+*.py[cod]
+
+# Editor and merge leftovers (the runner already skips these in action folders)
+*~
+*.swp
+*.swo
+*.bak
+*.orig
+.DS_Store
+
+# Local virtualenv, if you use one
+.venv/

@@ -1,0 +1,61 @@
+# Default config, used for every option a workspace config (uaction.toml) leaves out.
+#
+# String values support variable expansion:
+#   $NAME / ${NAME}       a variable from [vars], a built-in, or an environment variable
+#   ${NAME:-fallback}     use fallback if NAME is unset or empty
+#   ${NAME:?message}      stop with an error if NAME is unset or empty
+#   ${runner.timeout}     any other config value, by its dotted path
+#   $$                    a literal $
+#   ~ at the start        your home folder
+#
+# Built-ins: CONFIG_DIR (folder of the workspace config, or the current folder if there is none),
+# WORKSPACE, ACTIONS (resolved action folder), PWD, and while an action runs: ACTION (its name)
+# and SCRIPT (its full path).
+# Lookup order: built-ins, then [vars], then the environment.
+
+[runner]
+# Root of the project. Actions run from here unless they set their own cwd.
+workspacefolder = "${CONFIG_DIR}"
+# Folder holding the action scripts, relative to the workspace.
+actionfolder = ".uaction"
+# Seconds before an action is killed. 0 means no limit.
+timeout = 0
+# Pass the runner's own environment on to actions.
+inherit_env = true
+# Print what is being run, and how long it took.
+verbose = false
+# Allow running actions in subfolders of the action folder, e.g. `uaction ci/test`.
+allow_subfolders = true
+# When running several actions (`uaction clean, build`), keep going after one fails.
+keep_going = false
+
+# Used when a script has no shebang line or is not marked executable.
+# Keys are file extensions, values are the command to run the script with.
+[interpreters]
+".py" = "python3"
+".sh" = "sh"
+".bash" = "bash"
+".fish" = "fish"
+".zsh" = "zsh"
+".js" = "node"
+".rb" = "ruby"
+".pl" = "perl"
+".lua" = "lua"
+
+# Your own variables, usable in any string as $NAME. They can refer to each other.
+[vars]
+
+# Extra environment variables for every action. Values are expanded.
+[env]
+UACTION_WORKSPACE = "${WORKSPACE}"
+
+# Per-action settings, keyed by action name. Every key is optional:
+#
+# [actions.build]
+# description = "Build the project"
+# args = ["--release"]          # put before the args given on the command line
+# timeout = 300
+# cwd = "${WORKSPACE}/src"
+# interpreter = "python3 -u"    # always run the script with this
+# env = { CC = "clang" }
+[actions]
