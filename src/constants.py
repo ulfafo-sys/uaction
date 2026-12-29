@@ -12,6 +12,9 @@ WORKSPACE_CONFIG_NAMES: tuple[str, ...] = ("uaction.toml", ".uaction.toml")
 # Name of the config file `--init` creates.
 INIT_CONFIG_NAME = "uaction.toml"
 
+# Used when runner.language is empty.
+DEFAULT_LANGUAGE = "cxx"
+
 # Files in the action folder that are never treated as actions.
 IGNORED_SUFFIXES: tuple[str, ...] = ("~", ".bak", ".swp", ".swo", ".orig", ".pyc")
 

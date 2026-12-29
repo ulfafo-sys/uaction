@@ -7,7 +7,8 @@ from typing import Any, Callable, cast
 from dataclasses import dataclass, field
 
 from constants import (
-    Config, UActionError, DEFAULT_CONFIG_PATH, WORKSPACE_CONFIG_NAMES, EXIT_CONFIG_ERROR,
+    Config, UActionError, DEFAULT_CONFIG_PATH, DEFAULT_LANGUAGE, WORKSPACE_CONFIG_NAMES,
+    EXIT_CONFIG_ERROR,
 )
 from expand import Expander
 
@@ -24,8 +25,9 @@ class Args:
     dry_run: bool = False
     timeout: float | None = None
     complete: bool = False
+    complete_languages: bool = False
     keep_going: bool = False
-    init: bool = False
+    init: list[str] | None = None  # languages to copy; empty means all
     new: str | None = None
     remove: str | None = None
     as_root: bool = False
@@ -55,8 +57,11 @@ def parse_argv(argv: list[str] | None = None) -> Args:
     parser.add_argument("--yes", action="store_true",
                         help="don't ask for confirmation (for --remove and --as-root)")
     manage = parser.add_mutually_exclusive_group()
-    manage.add_argument("-i", "--init", action="store_true", help="set up the current folder: copy in the default config (uaction.toml) "
-                             "and the template actions (.uaction/). Existing files are kept")
+    manage.add_argument("-i", "--init", nargs="*", metavar="LANGUAGE",
+                        help="set up the current folder: copy in the default config (uaction.toml) "
+                             "and the template actions (.uaction/). With LANGUAGE, e.g. `cxx`, copy only "
+                             "the actions for that language. The first one is the main "
+                             "language; the actions of others go in subfolders. Existing files are kept")
     manage.add_argument("-N", "--new", metavar="NAME",
                         help="create a new action script NAME in the action folder, e.g. `deploy.sh`. "
                              "The extension picks the interpreter for its shebang (none: sh)")
@@ -64,6 +69,8 @@ def parse_argv(argv: list[str] | None = None) -> Args:
                         help="delete the action script NAME from the action folder, after asking for confirmation")
     # For shell completion: print "name<TAB>description" per action, never errors.
     parser.add_argument("--complete", action="store_true", help=argparse.SUPPRESS)
+    # The same for the languages --init accepts, one per line.
+    parser.add_argument("--complete-languages", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("action", nargs="?", help="name of the action to run")
     parser.add_argument("args", nargs=argparse.REMAINDER, help="arguments for the action")
     ns = parser.parse_args(sys.argv[1:] if argv is None else argv)
@@ -102,7 +109,7 @@ def split_chain(tokens: list[str]) -> list[list[str]]:
 
 @dataclass
 class LoadedConfig:
-    data: Config               # merged config, with [runner] and [interpreters] expanded
+    data: Config               # merged config, with [runner], [interpreters] and [extensions] expanded
     path: Path | None          # workspace config file, if one was found
     expander: Expander
     workspace: Path
@@ -110,6 +117,14 @@ class LoadedConfig:
 
     def runner(self, key: str) -> Any:
         return self.data["runner"][key]
+
+    @property
+    def language(self) -> str:
+        return self.runner("language")
+
+    def extensions(self, kind: str) -> list[str]:
+        """The project language's file extensions of one kind: "sources" or "headers"."""
+        return self.data["extensions"].get(self.language, {}).get(kind, [])
 
     def action_settings(self, name: str) -> dict[str, Any]:
         actions = cast(Config, self.data.get("actions", {}))
@@ -125,6 +140,7 @@ RUNNER_SCHEMA: dict[str, tuple[type, ...]] = {
     "verbose": (bool,),
     "allow_subfolders": (bool,),
     "keep_going": (bool,),
+    "language": (str,),
 }
 ACTION_SCHEMA: dict[str, tuple[type, ...]] = {
     "description": (str,),
@@ -134,7 +150,11 @@ ACTION_SCHEMA: dict[str, tuple[type, ...]] = {
     "interpreter": (str, list),
     "env": (dict,),
 }
-TOP_LEVEL_TABLES = ("runner", "interpreters", "vars", "env", "actions")
+EXTENSION_SCHEMA: dict[str, tuple[type, ...]] = {
+    "sources": (list,),
+    "headers": (list,),
+}
+TOP_LEVEL_TABLES = ("runner", "interpreters", "extensions", "vars", "env", "actions")
 
 
 def find_workspace_config(start: Path | None = None) -> Path | None:
@@ -157,8 +177,8 @@ def load_config(explicit: Path | None = None) -> LoadedConfig:
     else:
         path = find_workspace_config()
 
-    default = _read_toml(DEFAULT_CONFIG_PATH)
-    user = _read_toml(path) if path else {}
+    default = read_toml(DEFAULT_CONFIG_PATH)
+    user = read_toml(path) if path else {}
     data = _deep_merge(default, user)
     _validate(data, path or DEFAULT_CONFIG_PATH)
 
@@ -184,6 +204,12 @@ def load_config(explicit: Path | None = None) -> LoadedConfig:
     # on use, and [env] / [actions] are expanded at run time, when ACTION is known.
     data["runner"] = expander.expand(data["runner"], "runner")
     data["interpreters"] = expander.expand(data["interpreters"], "interpreters")
+    data["extensions"] = expander.expand(data["extensions"], "extensions")
+
+    language = data["runner"]["language"] = data["runner"]["language"].strip() or DEFAULT_LANGUAGE
+    if language not in data["extensions"]:
+        _warn(f"no file extensions set for language '{language}'; "
+              f"add [extensions.{language}] in {path or DEFAULT_CONFIG_PATH}")
 
     workspace = Path(expander.expand("${WORKSPACE}"))
     if not workspace.is_dir():
@@ -201,7 +227,7 @@ def load_config(explicit: Path | None = None) -> LoadedConfig:
     )
 
 
-def _read_toml(path: Path) -> Config:
+def read_toml(path: Path) -> Config:
     try:
         with open(path, "rb") as f:
             return tomllib.load(f)
@@ -257,6 +283,19 @@ def _validate(data: Config, source: Path) -> None:
         _check_type(cmd, (str, list), f'interpreters."{ext}"', source)
         if not ext.startswith("."):
             _warn(f'interpreters key "{ext}" should start with a dot, like ".{ext}"')
+
+    for language, kinds in data["extensions"].items():
+        _check_type(kinds, (dict,), f"[extensions.{language}]", source)
+        for kind, extensions in kinds.items():
+            where = f"extensions.{language}.{kind}"
+            if kind not in EXTENSION_SCHEMA:
+                _warn(f"unknown option {where} in {source}")
+                continue
+            _check_type(extensions, EXTENSION_SCHEMA[kind], where, source)
+            for ext in extensions:
+                _check_type(ext, (str,), f"each entry of {where}", source)
+                if not ext.startswith((".", "$")):
+                    _warn(f'{where}: "{ext}" should start with a dot, like ".{ext}"')
 
     for key, value in data["env"].items():
         _check_type(value, (str, int, float, bool), f"env.{key}", source)

@@ -62,12 +62,26 @@ compdef _uaction uact    # only if your launcher has another name
 
 ```bash
 cd my-project
-uaction --init      # creates uaction.toml and .uaction/ with the template actions
+uaction --init cxx  # creates uaction.toml and .uaction/ with the C++ actions
 uaction             # lists the available actions
 uaction build
 ```
 
-`--init` never overwrites anything. It copies only the files the folder doesn't have yet. The template actions are the scripts in this repository's own `.uaction/` folder (fish helpers for a CMake/C++ project), so edit or replace them to suit your project.
+`--init` never overwrites anything. It copies only the files the folder doesn't have yet. The template actions are the scripts in this repository's own `.uaction/` folder, so edit or replace them to suit your project.
+
+Each subfolder there is a language. The first language you give is the main one: its scripts are unpacked straight into the project's `.uaction/`. Other languages keep their subfolder:
+
+```bash
+uaction --init cxx           # C++ actions: `uaction build`
+uaction --init cxx python    # also Python ones, in a subfolder: `uaction python/build`
+uaction --init               # everything, with every language in its subfolder
+```
+
+An unknown language is an error that lists the available ones. The main language is also set as `runner.language` in the new `uaction.toml`.
+
+You can run `--init` again later to add another language. A config that already exists is left alone, and if it sets `runner.language`, that stays the main language, so new ones go in subfolders. A template is skipped if the project already has an action with that name, even with another extension.
+
+To add templates for a new language, put its scripts in a new subfolder; `--init` and the shell completions pick it up by themselves. Add its file extensions as `[extensions.<language>]` in this repository's `config.toml` too. Scripts put directly in the template folder, outside any subfolder, are shared: they are copied whatever the language, unless the main language has its own action with that name.
 
 ## Usage
 
@@ -83,7 +97,7 @@ uaction [options] <action> [args...] [, <action> [args...]]...
 | `-k`, `--keep-going` | When running several actions, keep going after one fails |
 | `-t`, `--timeout SECONDS` | Stop the action after this many seconds |
 | `-c`, `--config FILE` | Use this config file instead of searching for one |
-| `-i`, `--init` | Set up the current folder with a config and the template actions |
+| `-i`, `--init [LANGUAGE...]` | Set up the current folder with a config and the template actions, optionally only those for some languages |
 | `-N`, `--new NAME` | Create a new action script in the action folder |
 | `-r`, `--remove NAME` | Delete an action script from the action folder, after asking |
 | `--as-root` | Run the actions as root with `sudo`, after asking |
@@ -168,10 +182,18 @@ inherit_env = true                  # pass your environment on to actions
 verbose = false
 allow_subfolders = true
 keep_going = false
+language = "cxx"                    # passed to actions; empty means "cxx"
 
 [interpreters]                      # for scripts without a usable shebang
 ".py" = "python3"
 ".sh" = "sh"
+
+[extensions.cxx]                    # file extensions per language
+sources = [".cpp"]
+headers = [".hpp"]
+
+[extensions.python]
+sources = [".py"]
 
 [vars]                              # your own variables
 BUILD_DIR = "${WORKSPACE}/build"
@@ -189,6 +211,14 @@ env = { CC = "clang" }
 ```
 
 uaction warns about unknown options, so typos are easy to spot. Values of the wrong type are reported as errors.
+
+### Language and file extensions
+
+`runner.language` tells actions which language the project uses, so that one script can serve several languages. `[extensions.<language>]` lists that language's file extensions, split into `sources` and `headers`. Actions read both from the environment (see below).
+
+Languages you add are used alongside the defaults. A list you give replaces the default one, and a list you leave out keeps it: `sources = [".cc"]` under `[extensions.cxx]` replaces `.cpp` but keeps `.hpp`. The order is kept. Leave out `headers` for a language without header files. uaction warns if the chosen language has no `[extensions.<language>]` section; an empty section is enough if it doesn't need one.
+
+These extensions are for the files your scripts work on. How a script itself is run is set by `[interpreters]`.
 
 ### Variable expansion
 
@@ -213,6 +243,13 @@ Besides your own `[env]` entries, every action gets:
 - `UACTION_ACTION`: the action's name
 - `UACTION_SCRIPT`: the script's full path
 - `UACTION_ACTION_FOLDER`: the action folder
+- `UACTION_LANGUAGE`: the project's language, from `runner.language` (`cxx` unless set)
+- `UACTION_SOURCE_EXTENSIONS`: that language's source file extensions, separated by spaces (`.cpp`)
+- `UACTION_HEADER_EXTENSIONS`: its header file extensions (`.hpp`), empty if it has none
+
+The C++ `new`, `remove` and `reverse` use these: `new` creates files with the first extension of each kind, while the other two look for all of them. In a project with another main language they use `.cpp` and `.hpp`.
+
+In fish, split a list with `string split -n ' ' -- $UACTION_SOURCE_EXTENSIONS`.
 
 With `inherit_env = false`, only `PATH`, `HOME`, `USER`, `LOGNAME`, `LANG`, `TERM`, `SHELL` and `TMPDIR` are passed on from your environment.
 

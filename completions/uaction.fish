@@ -4,11 +4,11 @@
 # whose name matches the command, and this file takes the command name from its own name.
 
 # Command name from this file's name: .../uact.fish -> uact
-set -l __uaction_cmd (string replace -r '^.*/' '' -- (status filename) | string replace -r '\.fish$' '')
+set -l __uaction_cmd "uaction"
 
 # Where the cursor is: prints "options" before the first action (options and action names
-# are both valid), "action" right after a comma separator, and "args" inside an action's
-# arguments. A separator is a word that is "," or ends in "," (but not ",,").
+# are both valid), "init" after --init (options and languages are valid), "action" right
+# after a comma separator, and "args" inside an action's arguments. A separator is a word that is "," or ends in "," (but not ",,").
 function __uaction_position
     set -l tokens (commandline -opc)
     set -e tokens[1] # the command name
@@ -19,8 +19,15 @@ function __uaction_position
             set skip_next 0
             continue
         end
+        if test $state = init
+            string match -q -- '-*' $t; or continue # a language
+            set state options
+        end
         if test $state = options
             switch $t
+                case -i --init
+                    set state init
+                    continue
                 case -c --config -t --timeout -N --new -r --remove # options that take a value
                     set skip_next 1
                     continue
@@ -43,7 +50,17 @@ function __uaction_needs_action
 end
 
 function __uaction_before_first_action
-    test (__uaction_position) = options
+    contains -- (__uaction_position) options init
+end
+
+function __uaction_needs_language
+    test (__uaction_position) = init
+end
+
+# Languages --init has template actions for.
+function __uaction_languages
+    set -l tokens (commandline -opc)
+    $tokens[1] --complete-languages 2>/dev/null
 end
 
 # Ask the runner for "name<TAB>description" lines, passing on any --config given.
@@ -66,6 +83,9 @@ end
 
 # Action names, with descriptions from [actions.<name>] in the config.
 complete -c $__uaction_cmd -n __uaction_needs_action -f -a '(__uaction_actions)'
+
+# Languages, after --init.
+complete -c $__uaction_cmd -n __uaction_needs_language -f -a '(__uaction_languages)' -d 'Template language'
 
 # Options (only before the first action name).
 complete -c $__uaction_cmd -n __uaction_before_first_action -s l -l list -d 'List available actions'

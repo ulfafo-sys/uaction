@@ -6,8 +6,8 @@
 # with `complete -F _uaction uact`.
 
 # Where the cursor is: prints "options" before the first action (options and action names
-# are both valid), "action" right after a comma separator, and "args" inside an action's
-# arguments. A separator is a word that is "," or ends in "," (but not ",,").
+# are both valid), "init" after --init (options and languages are valid), "action" right
+# after a comma separator, and "args" inside an action's arguments. A separator is a word that is "," or ends in "," (but not ",,").
 # Reads the words before the cursor from the array _uaction_words.
 _uaction_position() {
     local state=options skip_next=0 t
@@ -16,8 +16,16 @@ _uaction_position() {
             skip_next=0
             continue
         fi
+        if [[ $state == init ]]; then
+            [[ $t == -* ]] || continue # a language
+            state=options
+        fi
         if [[ $state == options ]]; then
             case $t in
+                -i | --init)
+                    state=init
+                    continue
+                    ;;
                 -c | --config | -t | --timeout | -N | --new | -r | --remove) # options that take a value
                     skip_next=1
                     continue
@@ -76,7 +84,12 @@ _uaction() {
     local position
     position=$(_uaction_position)
 
-    if [[ $position == options ]]; then
+    if [[ $position == init && $cur != -* ]]; then
+        _uaction_add_matching "$("${words[0]}" --complete-languages 2>/dev/null)" "$cur"
+        return
+    fi
+
+    if [[ $position == options || $position == init ]]; then
         # The value of an option that takes one.
         case $prev in
             -c | --config)

@@ -1,8 +1,15 @@
 #!/usr/bin/env python
 
 from pathlib import Path
-import sys
 import os
+import sys
+
+# file extensions from the uaction config, unless they're for another main language
+SOURCE_EXTS = [".cpp"]
+HEADER_EXTS = [".hpp"]
+if os.environ.get("UACTION_LANGUAGE") == "cxx":
+    SOURCE_EXTS = os.environ.get("UACTION_SOURCE_EXTENSIONS", "").split()
+    HEADER_EXTS = os.environ.get("UACTION_HEADER_EXTENSIONS", "").split()
 
 def get_cat(file: Path) -> str:
     return file.parent.stem
@@ -31,18 +38,10 @@ def main() -> int:
     if len(lines) == 0:
         return 0
 
-    source = list(filter(lambda l: l.suffix == ".cpp", lines))
+    source = list(filter(lambda l: l.suffix in SOURCE_EXTS, lines))
+    headers = list(filter(lambda l: l.suffix in HEADER_EXTS, lines))
     source.reverse()
-
-    headers = list(filter(lambda l: l.suffix == ".hpp", lines))
     headers.reverse()
-
-    """
-    for line in source:
-        print(f"    {line}")
-    for line in headers:
-        print(f"    {line}")
-    """
 
     print("    # source")
     print_file_list(source)

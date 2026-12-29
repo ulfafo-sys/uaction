@@ -28,6 +28,8 @@ verbose = false
 allow_subfolders = true
 # When running several actions (`uaction clean, build`), keep going after one fails.
 keep_going = false
+# Language of the project, passed to actions as UACTION_LANGUAGE. Empty means "cxx".
+language = "cxx"
 
 # Used when a script has no shebang line or is not marked executable.
 # Keys are file extensions, values are the command to run the script with.
@@ -41,6 +43,13 @@ keep_going = false
 ".rb" = "ruby"
 ".pl" = "perl"
 ".lua" = "lua"
+
+# File extensions per language. The lists for runner.language are passed to actions as
+# UACTION_SOURCE_EXTENSIONS and UACTION_HEADER_EXTENSIONS, separated by spaces. Add languages,
+# or replace a list, in your own config. Leave out headers if the language has none.
+[extensions.cxx]
+sources = [".cpp"]
+headers = [".hpp"]
 
 # Your own variables, usable in any string as $NAME. They can refer to each other.
 [vars]

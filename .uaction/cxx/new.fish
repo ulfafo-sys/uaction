@@ -7,16 +7,25 @@ if test (count $argv) -lt 1
     exit 1
 end
 
+# file extensions from the uaction config, unless they're for another main language
+set sourceExts .cpp
+set headerExts .hpp
+if test "$UACTION_LANGUAGE" = cxx
+    set sourceExts (string split -n ' ' -- $UACTION_SOURCE_EXTENSIONS)
+    set headerExts (string split -n ' ' -- $UACTION_HEADER_EXTENSIONS)
+end
+
 set name "$argv[1]"
+# new files get the first extension of each kind (no file if there is none)
 if test (count $argv) -eq 1
     # no directory specifed, create in src and include directly
-    set sourceFile "src/$name.cpp"
-    set headerFile "include/$name.hpp"
+    set sourceFile src/$name$sourceExts[1]
+    set headerFile include/$name$headerExts[1]
 else
     set dir "$argv[2]"
 
-    set sourceFile "src/$dir/$name.cpp"
-    set headerFile "include/$dir/$name.hpp"
+    set sourceFile src/$dir/$name$sourceExts[1]
+    set headerFile include/$dir/$name$headerExts[1]
 
     # ensure directories exist
     if not test -d "src/$dir"
@@ -41,16 +50,11 @@ if test -z "$name"; or string match -q '*/*' -- $name; or string match -q '*..*'
 end
 
 # create files if they don't exist
-if test -f $sourceFile
-    echo "$sourceFile already exists, skipping"
-else
-    echo "creating file $sourceFile"
-    touch $sourceFile
-end
-
-if test -f $headerFile
-    echo "$headerFile already exists, skipping"
-else
-    echo "creating file $headerFile"
-    touch $headerFile
+for file in $sourceFile $headerFile
+    if test -f $file
+        echo "$file already exists, skipping"
+    else
+        echo "creating file $file"
+        touch $file
+    end
 end

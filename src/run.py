@@ -155,6 +155,9 @@ def plan_action(name: str, script: Path, user_args: list[str], config: LoadedCon
         "UACTION_ACTION": name,
         "UACTION_SCRIPT": str(script),
         "UACTION_ACTION_FOLDER": str(config.action_folder),
+        "UACTION_LANGUAGE": config.language,
+        "UACTION_SOURCE_EXTENSIONS": " ".join(config.extensions("sources")),
+        "UACTION_HEADER_EXTENSIONS": " ".join(config.extensions("headers")),
     })
     env.update(extra)
 
