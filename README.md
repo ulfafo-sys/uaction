@@ -32,10 +32,16 @@ You can call the launcher whatever you like (`uact`, `ua`, …).
 
 ### Fish completions
 
-`completions/uaction.fish` completes options and action names, with their descriptions. Fish takes the command name from the completion file's name, so name the copy or symlink after your launcher:
+`completions/uaction.fish` completes options and action names, with their descriptions. If your launcher is called `uaction`, link the file into fish's completions folder:
 
 ```bash
 ln -s /path/to/uaction/completions/uaction.fish ~/.config/fish/completions/uaction.fish
+```
+
+The command name is set inside the file. For a launcher with another name, make a copy named after it, and change the name in the `set -l __uaction_cmd "uaction"` line to match. For example, for `uact`:
+
+```bash
+sed 's/^set -l __uaction_cmd .*/set -l __uaction_cmd "uact"/' /path/to/uaction/completions/uaction.fish > ~/.config/fish/completions/uact.fish
 ```
 
 ### Bash completions
@@ -81,7 +87,21 @@ An unknown language is an error that lists the available ones. The main language
 
 You can run `--init` again later to add another language. A config that already exists is left alone, and if it sets `runner.language`, that stays the main language, so new ones go in subfolders. A template is skipped if the project already has an action with that name, even with another extension.
 
-To add templates for a new language, put its scripts in a new subfolder; `--init` and the shell completions pick it up by themselves. Add its file extensions as `[extensions.<language>]` in this repository's `config.toml` too. Scripts put directly in the template folder, outside any subfolder, are shared: they are copied whatever the language, unless the main language has its own action with that name.
+### Template languages
+
+The templates are meant as a starting point. Each language assumes one standard setup instead of trying to support them all, so if your project works differently, edit the copies in its `.uaction/`. They are fish scripts unless noted, so they need `fish`.
+
+| Language | Actions | Assumes |
+|---|---|---|
+| `cxx` | `configure`, `build`, `clean`, `new`, `remove`, `reverse` (Python) | CMake with `clang++`, output in `build/`, code in `src/` and `include/` |
+| `python` | `setup`, `build`, `test`, `clean` | `pyproject.toml`, code in `src/`, a virtualenv in `.venv/`, pytest |
+| `rust` | `build`, `run`, `test`, `check`, `clean` | Cargo, with rustfmt and Clippy |
+| `go` | `build`, `run`, `test`, `check`, `clean` | Go modules; `build` puts programs in `bin/`, `run` uses the main package in the project root |
+| `javascript` | `setup`, `build`, `run`, `test`, `clean` | npm, with `build`, `start` and `test` scripts in `package.json`, output in `dist/` |
+
+Arguments are passed on to the underlying tool, or to your program for `run`. In a Rust project, for example, `uaction build --release` runs `cargo build --release`.
+
+To add templates for a new language, put its scripts in a new subfolder; `--init` and the shell completions list every subfolder there. Add its file extensions as `[extensions.<language>]` in this repository's `config.toml` too. Scripts put directly in the template folder, outside any subfolder, are shared: they are copied whatever the language, unless the main language has its own action with that name.
 
 ## Usage
 
@@ -120,7 +140,7 @@ uaction -N release            # no extension: an sh script
 ```
 
 The new script is created in the current workspace's action folder, along with any missing folders, and is made executable. The interpreter in its shebang comes from `[interpreters]` for its extension. uaction won't overwrite an existing file, and it refuses a name that an action already has, since two files with one name would make the action ambiguous.
-By convention, write scripts with the intent to run them from your workspace directory. A script should either assume your running from WORKSPACE, or with full paths.
+By convention, write scripts with the intent to run them from your workspace directory. A script should either assume your running from `WORKSPACE`, or use full paths.
 
 ### Removing actions
 

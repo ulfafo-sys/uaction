@@ -3,7 +3,7 @@
 # is whatever you call the launcher (e.g. uact.fish for `uact`). Fish only loads the file
 # whose name matches the command, and this file takes the command name from its own name.
 
-# Command name from this file's name: .../uact.fish -> uact
+# command name
 set -l __uaction_cmd "uaction"
 
 # Where the cursor is: prints "options" before the first action (options and action names

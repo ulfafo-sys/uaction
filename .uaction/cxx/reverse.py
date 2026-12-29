@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 
 from pathlib import Path
 import os
@@ -14,7 +14,7 @@ if os.environ.get("UACTION_LANGUAGE") == "cxx":
 def get_cat(file: Path) -> str:
     return file.parent.stem
 
-def print_file_list(file_list: list[str]) -> None:
+def print_file_list(file_list: list[Path]) -> None:
     last_cat = ""
     for file in file_list:
         this_cat = get_cat(file)

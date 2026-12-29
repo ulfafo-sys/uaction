@@ -51,6 +51,18 @@ language = "cxx"
 sources = [".cpp"]
 headers = [".hpp"]
 
+[extensions.python]
+sources = [".py"]
+
+[extensions.rust]
+sources = [".rs"]
+
+[extensions.go]
+sources = [".go"]
+
+[extensions.javascript]
+sources = [".js"]
+
 # Your own variables, usable in any string as $NAME. They can refer to each other.
 [vars]
 

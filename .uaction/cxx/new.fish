@@ -2,8 +2,7 @@
 
 # too few arguments
 if test (count $argv) -lt 1
-    echo "Not enough arguments"
-    echo "usage: new <filename> [directory]"
+    echo "usage: new <filename> [directory]" >&2
     exit 1
 end
 
@@ -16,45 +15,36 @@ if test "$UACTION_LANGUAGE" = cxx
 end
 
 set name "$argv[1]"
-# new files get the first extension of each kind (no file if there is none)
-if test (count $argv) -eq 1
-    # no directory specifed, create in src and include directly
-    set sourceFile src/$name$sourceExts[1]
-    set headerFile include/$name$headerExts[1]
-else
-    set dir "$argv[2]"
+set dir "$argv[2]" # empty if not given: use src and include directly
 
-    set sourceFile src/$dir/$name$sourceExts[1]
-    set headerFile include/$dir/$name$headerExts[1]
-
-    # ensure directories exist
-    if not test -d "src/$dir"
-        echo "directory not found in src, creating"
-        mkdir -p "src/$dir"
-    end
-    if not test -d "include/$dir"
-        echo "directory not found in include, creating"
-        mkdir -p "include/$dir"
-    end
-
-    if test $name = ""
-        echo "no file specifed, only creating directory"
-        exit 0
-    end
-end
-
-# reject bad names
-if test -z "$name"; or string match -q '*/*' -- $name; or string match -q '*..*' -- "$name$dir"
-    echo "invalid name or directory"
+# reject bad names, before anything is created
+if string match -q '*/*' -- $name; or string match -q '*..*' -- "$name$dir"; or test -z "$name$dir"
+    echo "invalid name or directory" >&2
     exit 1
 end
 
+# ensure directories exist
+for folder in (path normalize "src/$dir" "include/$dir")
+    if not test -d $folder
+        echo "creating directory $folder"
+        mkdir -p $folder; or exit 1
+    end
+end
+
+if test -z "$name"
+    echo "no file specified, only creating directories"
+    exit 0
+end
+
+# new files get the first extension of each kind (no file if there is none)
+set files (path normalize "src/$dir/$name"$sourceExts[1] "include/$dir/$name"$headerExts[1])
+
 # create files if they don't exist
-for file in $sourceFile $headerFile
+for file in $files
     if test -f $file
         echo "$file already exists, skipping"
     else
         echo "creating file $file"
-        touch $file
+        touch $file; or exit 1
     end
 end

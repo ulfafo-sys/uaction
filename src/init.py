@@ -59,8 +59,10 @@ def _language(rel: Path) -> str | None:
 def template_languages() -> list[str]:
     """Languages `--init` accepts: the subfolders of the template action folder."""
     source = INSTALL_DIR / _default_action_folder()
-    found = {_language(path.relative_to(source)) for path in _template_files(source)}
-    return sorted(lang for lang in found if lang is not None)
+    if not source.is_dir():
+        return []
+    return sorted(path.name for path in source.iterdir()
+                  if path.is_dir() and not path.name.startswith(".") and path.name not in SKIPPED_NAMES)
 
 
 def _configured_language(config_path: Path) -> str | None:
@@ -177,6 +179,10 @@ def init_workspace(target: Path, languages: list[str]) -> int:
     templates = _template_files(source)
     if not templates:
         print(f"uaction: note: no template actions found in {source}", file=sys.stderr)
+    filled = {_language(path.relative_to(source)) for path in templates}
+    for lang in dict.fromkeys(languages):
+        if lang not in filled:
+            print(f"uaction: note: there are no template actions for {lang} yet", file=sys.stderr)
     # Actions the folder already has. Another file with the same name would make them ambiguous.
     present = find.list_actions(dest_folder) if dest_folder.is_dir() else {}
     for src, rel in _place_templates(templates, source, languages, main):
@@ -194,8 +200,7 @@ def init_workspace(target: Path, languages: list[str]) -> int:
         except OSError as err:
             raise UActionError(f"Can't create {dest}: {err.strerror}", EXIT_CONFIG_ERROR) from err
         created.append(shown)
-    if not templates:
-        dest_folder.mkdir(exist_ok=True)
+    dest_folder.mkdir(exist_ok=True)  # even if there was nothing to copy
 
     # 3. Report.
     print(f"Initialised uaction workspace in {target}")
