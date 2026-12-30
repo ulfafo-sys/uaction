@@ -17,18 +17,10 @@ Scripts can be written in any language. uaction works out how to run each one: i
 
 ## Installation
 
-uaction is run through `src/main.py`. Put a small launcher on your `PATH`, for example `~/.local/bin/uaction`:
-
-```sh
-#!/bin/sh
-exec python3 /path/to/uaction/src/main.py "$@"
-```
-
-```bash
-chmod +x ~/.local/bin/uaction
-```
-
-You can call the launcher whatever you like (`uact`, `ua`, …).
+1. Move program directory to wherever you want to keep it.
+2. Change `run.sh`'s `main` variable to point at your `src/main.py`.
+2. Install `run.sh` somewhere on your path, renamed to uaction, I recommend  `~/.local/bin`. Remember to make executable.
+3. Install the completion for your shell, if desired. Directions per shell below.
 
 ### Fish completions
 
