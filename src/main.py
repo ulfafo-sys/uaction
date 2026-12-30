@@ -8,7 +8,7 @@ from constants import UActionError, EXIT_OK, EXIT_INTERRUPTED, EXIT_ACTION_NOT_F
 import find
 import parse
 import run
-from init import init_workspace
+from init import init_workspace, template_languages
 from newaction import new_action
 from removeaction import remove_action
 from confirm import confirm
@@ -55,17 +55,21 @@ def main() -> int:
     if args.complete:
         print_completions(args.config)
         return EXIT_OK
+    if args.complete_languages:
+        for language in template_languages():
+            print(language)
+        return EXIT_OK
 
     if args.as_root and not args.action:
         raise UActionError("--as-root needs an action to run", EXIT_ACTION_NOT_FOUND,
                             "Use it like `uaction --as-root install`.")
 
     # Before load_config: a folder being set up has no config yet.
-    if args.init:
+    if args.init is not None:
         if args.action:
             raise UActionError("--init doesn't take an action", EXIT_ACTION_NOT_FOUND,
-                                "Run `uaction --init` on its own, then run actions.")
-        return init_workspace(Path.cwd())
+                                "Run `uaction --init [LANGUAGE...]` on its own, then run actions.")
+        return init_workspace(Path.cwd(), args.init)
 
     config = parse.load_config(args.config)
 

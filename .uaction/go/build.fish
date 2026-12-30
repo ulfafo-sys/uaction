@@ -1,0 +1,3 @@
+#!/usr/bin/env fish
+# build every main package (the root one, or those in cmd/) into bin/
+go build -o bin/ $argv ./...

@@ -6,8 +6,8 @@
 #   compdef _uaction uact
 
 # Where the cursor is: prints "options" before the first action (options and action names
-# are both valid), "action" right after a comma separator, and "args" inside an action's
-# arguments. A separator is a word that is "," or ends in "," (but not ",,").
+# are both valid), "init" after --init (options and languages are valid), "action" right
+# after a comma separator, and "args" inside an action's arguments. A separator is a word that is "," or ends in "," (but not ",,").
 _uaction_position() {
     local state=options skip_next=0 t
     for t in "${(@Q)words[2,CURRENT-1]}"; do
@@ -15,8 +15,16 @@ _uaction_position() {
             skip_next=0
             continue
         fi
+        if [[ $state == init ]]; then
+            [[ $t == -* ]] || continue # a language
+            state=options
+        fi
         if [[ $state == options ]]; then
             case $t in
+                (-i|--init)
+                    state=init
+                    continue
+                    ;;
                 (-c|--config|-t|--timeout|-N|--new|-r|--remove) # options that take a value
                     skip_next=1
                     continue
@@ -56,9 +64,18 @@ _uaction_actions() {
     _describe -t actions 'action' described
 }
 
+# Languages --init has template actions for.
+_uaction_languages() {
+    local -a languages
+    languages=(${(f)"$(${(Q)words[1]} --complete-languages 2>/dev/null)"})
+    _describe -t languages 'language' languages
+}
+
 _uaction() {
     local position
     position=$(_uaction_position)
+    # After --init, a word starting with "-" is another option.
+    [[ $position == init && $PREFIX == -* ]] && position=options
 
     case $position in
         (options)
@@ -78,6 +95,9 @@ _uaction() {
                 '*:action:_uaction_actions'
             )
             _arguments -S -s $opts
+            ;;
+        (init)
+            _uaction_languages
             ;;
         (action)
             _uaction_actions

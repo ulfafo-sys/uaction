@@ -1,0 +1,3 @@
+#!/usr/bin/env fish
+# extra arguments go to go test, e.g. -run Name
+go test $argv ./...
